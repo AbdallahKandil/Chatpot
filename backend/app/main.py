@@ -4,7 +4,12 @@ from fastapi import Depends, FastAPI
 
 from app.core.config import Settings, get_settings
 
-app = FastAPI(title="Document Assistant")
+async def lifespan(app: FastAPI):
+    get_settings()  # raises here if configuration is wrong
+    yield
+
+
+app = FastAPI(title="Document Assistant", lifespan=lifespan)
 
 
 @app.get("/health")
