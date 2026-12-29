@@ -13,16 +13,17 @@ class ChatRepository:
     def __init__(self, sessions: async_sessionmaker[AsyncSession]) -> None:
         self._sessions = sessions
 
-    async def create_conversation(self) -> uuid.UUID:
+    async def create_conversation(self, user_id: uuid.UUID) -> uuid.UUID:
         async with self._sessions.begin() as session:
-            conversation = Conversation()
+            conversation = Conversation(user_id=user_id)
             session.add(conversation)
             await session.flush()
             return conversation.id
 
-    async def exists(self, conversation_id: uuid.UUID) -> bool:
+    async def owns(self, conversation_id: uuid.UUID, user_id: uuid.UUID) -> bool:
         async with self._sessions() as session:
-            return await session.get(Conversation, conversation_id) is not None
+            row = await session.get(Conversation, conversation_id)
+            return row is not None and row.user_id == user_id
 
     async def history(
         self, conversation_id: uuid.UUID, limit: int | None = None

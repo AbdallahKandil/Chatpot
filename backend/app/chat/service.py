@@ -20,11 +20,11 @@ class ChatService:
         self._history_limit = history_limit
 
     async def reply(
-        self, conversation_id: uuid.UUID, question: str
+        self, user_id: uuid.UUID, conversation_id: uuid.UUID, question: str
     ) -> AsyncIterator[str]:
         history = await self.repository.history(conversation_id, self._history_limit)
         # The model sees the excerpts; the database keeps only the question.
-        prompt = await self._documents.build_prompt(question)
+        prompt = await self._documents.build_prompt(user_id, question)
         messages = [*history, Message("user", prompt)]
 
         chunks: list[str] = []

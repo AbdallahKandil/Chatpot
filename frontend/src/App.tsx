@@ -4,7 +4,7 @@ import { createConversation, getMessages, Message, sendMessage } from "./api";
 
 const STORAGE_KEY = "conversationId";
 
-export default function App() {
+export default function App({ onLogout }: { onLogout: () => void }) {
   const [messages, setMessages] = useState<Message[]>([]);
   const [input, setInput] = useState("");
   const [busy, setBusy] = useState(false);
@@ -69,6 +69,7 @@ export default function App() {
       <header>
         <h1>Document Assistant</h1>
         <button onClick={newChat} disabled={busy}>New chat</button>
+        <button onClick={onLogout} disabled={busy}>Log out</button>
       </header>
 
       <Documents />

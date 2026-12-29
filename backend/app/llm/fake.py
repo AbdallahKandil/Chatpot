@@ -16,3 +16,11 @@ class FakeClient:
     async def stream(self, messages: list[Message]) -> AsyncIterator[str]:
         for word in (await self.generate(messages)).split():
             yield word + " "
+
+
+class FakeEmbedder:
+    async def embed_documents(self, texts: list[str], title: str) -> list[list[float]]:
+        return [[1.0] * 768 for _ in texts]
+
+    async def embed_query(self, question: str) -> list[float]:
+        return [1.0] * 768

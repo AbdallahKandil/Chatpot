@@ -1,13 +1,13 @@
 import asyncio
-import uuid
 import logging
+import uuid
 
-logger = logging.getLogger(__name__)
 from app.llm.embeddings import Embedder
 from app.rag.chunking import split_text
 from app.rag.pdf import DocumentError, read_pages
 from app.rag.repository import DocumentRepository
 
+logger = logging.getLogger(__name__)
 MAX_CHUNKS = 300  # protects the free quota
 TOP_K = 5
 
@@ -17,7 +17,7 @@ class DocumentService:
         self.repository = repository
         self._embedder = embedder
 
-    async def add_pdf(self, filename: str, data: bytes) -> uuid.UUID:
+    async def add_pdf(self, user_id: uuid.UUID, filename: str, data: bytes) -> uuid.UUID:
         logger.info("upload step=read_pdf bytes=%s", len(data))
         try:
             async with asyncio.timeout(30):  # don't wait forever on a bad PDF
@@ -37,17 +37,16 @@ class DocumentService:
         vectors = await self._embedder.embed_documents([c for _, c in chunks], filename)
 
         logger.info("upload step=save")
-        document_id = await self.repository.add(filename, chunks, vectors)
+        document_id = await self.repository.add(user_id, filename, chunks, vectors)
         logger.info("upload step=done")
         return document_id
 
-    
-    async def build_prompt(self, question: str) -> str:
+    async def build_prompt(self, user_id: uuid.UUID, question: str) -> str:
         """Return the question, with the most relevant excerpts if we have any."""
-        if not await self.repository.has_documents():
+        if not await self.repository.has_documents(user_id):
             return question
         vector = await self._embedder.embed_query(question)
-        excerpts = await self.repository.search(vector, TOP_K)
+        excerpts = await self.repository.search(user_id, vector, TOP_K)
         context = "\n\n".join(
             f"[{e.filename}, page {e.page}]\n{e.content}" for e in excerpts
         )

@@ -17,6 +17,8 @@ class Settings(BaseSettings):
     database_url: SecretStr = Field(min_length=1)
 
     gemini_embedding_model: str = "gemini-embedding-2"
+    jwt_secret: SecretStr = Field(min_length=32)
+    cookie_secure: bool = False
     llm_timeout_seconds: float = Field(default=60, gt=0)
     llm_max_attempts: int = Field(default=3, ge=1, le=5)
     log_level: str = "INFO"

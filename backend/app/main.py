@@ -4,6 +4,7 @@ from typing import Annotated
 from fastapi import Depends, FastAPI
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
+from app.auth.routes import router as auth_router
 from app.chat.repository import ChatRepository
 from app.chat.routes import router as chat_router
 from app.chat.service import ChatService
@@ -31,6 +32,7 @@ async def lifespan(app: FastAPI):
         timeout_seconds=settings.llm_timeout_seconds,
     )
     sessions = async_sessionmaker(engine, expire_on_commit=False)
+    app.state.sessions = sessions
     embedder = GeminiEmbedder(
         api_key=settings.gemini_api_key.get_secret_value(),
         model=settings.gemini_embedding_model,
@@ -49,6 +51,7 @@ async def lifespan(app: FastAPI):
 
 
 app = FastAPI(title="Document Assistant", lifespan=lifespan)
+app.include_router(auth_router)
 app.include_router(chat_router)
 app.include_router(documents_router)
 
