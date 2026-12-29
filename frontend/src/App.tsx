@@ -1,4 +1,5 @@
 import { FormEvent, useEffect, useState } from "react";
+import Documents from "./Documents";
 import { createConversation, getMessages, Message, sendMessage } from "./api";
 
 const STORAGE_KEY = "conversationId";
@@ -69,6 +70,8 @@ export default function App() {
         <h1>Document Assistant</h1>
         <button onClick={newChat} disabled={busy}>New chat</button>
       </header>
+
+      <Documents />
 
       <section>
         {messages.map((message, index) => (
