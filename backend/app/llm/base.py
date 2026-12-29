@@ -1,5 +1,12 @@
 from collections.abc import AsyncIterator
-from typing import Protocol
+from dataclasses import dataclass
+from typing import Literal, Protocol
+
+
+@dataclass(frozen=True)
+class Message:
+    role: Literal["user", "assistant"]
+    content: str
 
 
 class LLMError(Exception):
@@ -11,6 +18,6 @@ class LLMError(Exception):
 
 
 class LLMClient(Protocol):
-    async def generate(self, prompt: str) -> str: ...
+    async def generate(self, messages: list[Message]) -> str: ...
 
-    def stream(self, prompt: str) -> AsyncIterator[str]: ...
+    def stream(self, messages: list[Message]) -> AsyncIterator[str]: ...

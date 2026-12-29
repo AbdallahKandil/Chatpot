@@ -1,105 +1,45 @@
-
-import json
-import logging
-from typing import Annotated, AsyncIterator
+from contextlib import asynccontextmanager
+from typing import Annotated
 
 from fastapi import Depends, FastAPI
-from fastapi.responses import StreamingResponse
-from pydantic import BaseModel, Field
+from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
+from app.chat.repository import ChatRepository
+from app.chat.routes import router as chat_router
+from app.chat.service import ChatService
 from app.core.config import Settings, get_settings
-from app.llm.base import LLMClient, LLMError
+from app.core.log_setup import setup_logging
 from app.llm.gemini import GeminiClient
+from app.llm.retry import RetryingClient
 
 
-logger = logging.getLogger(__name__)
-
-
+@asynccontextmanager
 async def lifespan(app: FastAPI):
-    get_settings()
-    yield
+    settings = get_settings()  # raises here if configuration is wrong
+    setup_logging(settings.log_level)
 
-
-app = FastAPI(
-    title="Document Assistant",
-    lifespan=lifespan,
-)
-
-
-class ChatRequest(BaseModel):
-    question: str = Field(
-        min_length=1,
-        max_length=20000,
+    engine = create_async_engine(
+        settings.database_url.get_secret_value(), pool_pre_ping=True
     )
-
-
-def get_llm_client(
-    settings: Annotated[Settings, Depends(get_settings)],
-) -> LLMClient:
-    return GeminiClient(
+    gemini = GeminiClient(
         api_key=settings.gemini_api_key.get_secret_value(),
         model=settings.gemini_model,
+        timeout_seconds=settings.llm_timeout_seconds,
     )
+    app.state.chat_service = ChatService(
+        repository=ChatRepository(async_sessionmaker(engine, expire_on_commit=False)),
+        llm=RetryingClient(gemini, max_attempts=settings.llm_max_attempts),
+        history_limit=settings.history_max_messages,
+    )
+    yield
+    await engine.dispose()
 
 
-def sse_event(event: str, data: dict) -> str:
-    return (
-        f"event: {event}\n"
-        f"data: {json.dumps(data, ensure_ascii=False)}\n\n"
-    )
+app = FastAPI(title="Document Assistant", lifespan=lifespan)
+app.include_router(chat_router)
 
 
 @app.get("/health")
-def health(
-    settings: Annotated[Settings, Depends(get_settings)],
-) -> dict[str, str | bool]:
+def health(settings: Annotated[Settings, Depends(get_settings)]) -> dict[str, str | bool]:
     key = settings.gemini_api_key.get_secret_value()
-
-    return {
-        "status": "ok",
-        "llm_key_configured": bool(key),
-    }
-
-
-@app.post("/api/chat/stream")
-async def chat_stream(
-    request: ChatRequest,
-    client: Annotated[LLMClient, Depends(get_llm_client)],
-) -> StreamingResponse:
-
-    async def event_generator() -> AsyncIterator[str]:
-        try:
-            async for chunk in client.generate_stream(
-                request.question
-            ):
-                yield sse_event(
-                    "token",
-                    {"text": chunk},
-                )
-
-            yield sse_event("done", {"status": "completed"})
-
-        except LLMError:
-            logger.exception("LLM streaming error")
-
-            yield sse_event(
-                "error",
-                {"message": "Unable to generate a response."},
-            )
-
-        except Exception:
-            logger.exception("Unexpected streaming error")
-
-            yield sse_event(
-                "error",
-                {"message": "An unexpected error occurred."},
-            )
-
-    return StreamingResponse(
-        event_generator(),
-        media_type="text/event-stream",
-        headers={
-            "Cache-Control": "no-cache",
-            "X-Accel-Buffering": "no",
-        },
-    )
+    return {"status": "ok", "llm_key_configured": bool(key)}

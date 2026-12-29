@@ -3,14 +3,14 @@ import sys
 
 from app.core.config import get_settings
 from app.core.log_setup import setup_logging
-from app.llm.base import LLMClient, LLMError
+from app.llm.base import LLMClient, LLMError, Message
 from app.llm.gemini import GeminiClient
 from app.llm.retry import RetryingClient
 
 
 async def ask(client: LLMClient, question: str) -> None:
     try:
-        async for chunk in client.stream(question):
+        async for chunk in client.stream([Message("user", question)]):
             print(chunk, end="", flush=True)
         print()
     except LLMError as error:

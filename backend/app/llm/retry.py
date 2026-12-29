@@ -3,7 +3,7 @@ import logging
 import random
 from collections.abc import AsyncIterator
 
-from app.llm.base import LLMClient, LLMError
+from app.llm.base import LLMClient, LLMError, Message
 
 logger = logging.getLogger(__name__)
 
@@ -28,21 +28,21 @@ class RetryingClient:
         )
         await asyncio.sleep(delay)
 
-    async def generate(self, prompt: str) -> str:
+    async def generate(self, messages: list[Message]) -> str:
         attempt = 1
         while True:
             try:
-                return await self._inner.generate(prompt)
+                return await self._inner.generate(messages)
             except LLMError as error:
                 await self._wait_or_raise(error, attempt)
                 attempt += 1
 
-    async def stream(self, prompt: str) -> AsyncIterator[str]:
+    async def stream(self, messages: list[Message]) -> AsyncIterator[str]:
         attempt = 1
         while True:
             started = False
             try:
-                async for chunk in self._inner.stream(prompt):
+                async for chunk in self._inner.stream(messages):
                     started = True
                     yield chunk
                 return

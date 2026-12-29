@@ -14,11 +14,12 @@ class Settings(BaseSettings):
 
     gemini_api_key: SecretStr = Field(min_length=1)
     gemini_model: str = Field(min_length=1)
-    database_url: SecretStr = SecretStr("")
+    database_url: SecretStr = Field(min_length=1)
 
     llm_timeout_seconds: float = Field(default=60, gt=0)
     llm_max_attempts: int = Field(default=3, ge=1, le=5)
     log_level: str = "INFO"
+    history_max_messages: int = Field(default=20, ge=2, multiple_of=2)
 
 
 @lru_cache

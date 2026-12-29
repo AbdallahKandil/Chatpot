@@ -6,4 +6,5 @@ def setup_logging(level: str = "INFO") -> None:
         level=level.upper(),
         format="%(asctime)s %(levelname)s %(name)s %(message)s",
     )
-    logging.getLogger("httpx").setLevel(logging.WARNING)  # less noise
+    for noisy in ("httpx", "httpx2"):  # less noise
+        logging.getLogger(noisy).setLevel(logging.WARNING)
